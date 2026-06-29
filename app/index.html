@@ -1,0 +1,1248 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AgroBiome Digital — Perfil Funcional do Microbioma do Solo</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.2/plotly.min.js"></script>
+<style>
+  :root {
+    --bg:#e5e8ef; --card:#ffffff; --border:#dfe3ec; --accent:#1d4ed8; --accent2:#15803d;
+    --ink:#0f2a43; --text:#161b26; --muted:#5f6775; --warn:#b45309; --radius:10px;
+    --shadow:0 1px 2px rgba(20,30,55,.05), 0 4px 14px rgba(20,30,55,.05);
+    --teal-baixo-bg:#9FE1CB; --teal-baixo-fg:#04342C;
+    --teal-mod-bg:#1D9E75;   --teal-mod-fg:#04342C;
+    --teal-alto-bg:#085041;  --teal-alto-fg:#E1F5EE;
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--bg);
+    color:var(--text); font-size:14px; line-height:1.5; -webkit-font-smoothing:antialiased; }
+  a { color:var(--accent); }
+  header { background:var(--card); border-bottom:3px solid var(--ink); padding:24px 32px; }
+  header h1 { font-size:22px; font-weight:700; letter-spacing:-.02em; color:var(--ink); }
+  header p { color:var(--muted); font-size:13px; margin-top:6px; }
+  main { max-width:1080px; margin:28px auto; padding:0 20px; display:flex; flex-direction:column; gap:24px; }
+
+  .card { background:var(--card); border:1px solid var(--border); border-radius:var(--radius);
+    padding:24px 26px; box-shadow:var(--shadow); }
+  .card h2 { font-size:11px; font-weight:700; margin-bottom:16px; color:var(--ink);
+    text-transform:uppercase; letter-spacing:.1em; }
+  .card .sub { font-size:12px; color:var(--muted); margin:-8px 0 16px; }
+
+  /* Upload */
+  .upload-row { display:flex; gap:12px; align-items:flex-end; flex-wrap:wrap; }
+  .field { display:flex; flex-direction:column; gap:4px; }
+  .field label { font-size:12px; color:var(--muted); }
+  .field input[type="file"] { border:1px solid var(--border); border-radius:6px; padding:6px 10px; font-size:13px; background:var(--bg); cursor:pointer; }
+  .field input[type="number"] { width:64px; border:1px solid var(--border); border-radius:6px; padding:6px 10px; font-size:13px; }
+  .field select { border:1px solid var(--border); border-radius:6px; padding:6px 10px; font-size:13px; background:var(--bg); cursor:pointer; }
+  .field input[type="text"], .field input[type="date"], .field textarea {
+    border:1px solid var(--border); border-radius:6px; padding:6px 10px; font-size:13px; background:var(--bg); font-family:inherit; }
+  .field textarea { resize:vertical; }
+  /* Metadados agronómicos (formulário opcional) */
+  #meta-details { margin-top:18px; border-top:1px solid var(--border); padding-top:14px; }
+  #meta-details summary { cursor:pointer; font-size:13px; font-weight:600; color:var(--accent); }
+  #meta-details .meta-opt { color:var(--muted); font-weight:400; }
+  .meta-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-top:6px; }
+  .meta-grid .meta-wide { grid-column:1 / -1; }
+  .meta-actions { display:flex; gap:10px; margin-top:14px; }
+  .meta-actions .btn { padding:7px 14px; font-size:12.5px; }
+  @media (max-width:820px) { .meta-grid { grid-template-columns:repeat(2,1fr); } }
+  @media (max-width:460px) { .meta-grid { grid-template-columns:1fr; } }
+  /* Cartão de identificação no relatório */
+  .meta-readout { display:grid; grid-template-columns:repeat(3,1fr); gap:10px 24px; }
+  @media (max-width:820px) { .meta-readout { grid-template-columns:repeat(2,1fr); } }
+  @media (max-width:460px) { .meta-readout { grid-template-columns:1fr; } }
+  .meta-readout .mi-wide { grid-column:1 / -1; }
+  .meta-readout dt { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.03em; }
+  .meta-readout dd { margin:2px 0 0; font-size:14px; color:var(--text,#111827); }
+  .btn { background:var(--accent); color:#fff; border:none; border-radius:6px; padding:9px 18px;
+    font-size:13px; font-weight:500; cursor:pointer; }
+  .btn:hover:not(:disabled) { background:#1d4ed8; }
+  .btn:disabled { opacity:.5; cursor:default; }
+  .btn.ghost { background:#eef2fb; color:var(--accent); }
+  .btn.ghost:hover:not(:disabled) { background:#e2e9f9; }
+  #status { font-size:13px; padding:8px 12px; border-radius:6px; margin-top:12px; }
+  #status.info  { background:#eff6ff; color:var(--accent); }
+  #status.error { background:#fef3c7; color:var(--warn); }
+  #status.ok    { background:#f0fdf4; color:var(--accent2); }
+  #status.hidden { display:none; }
+
+  /* Faixa persistente inferido vs medido */
+  .framing-bar { display:flex; gap:10px; align-items:flex-start; background:#fffbeb;
+    border:1px solid #fde68a; border-radius:var(--radius); padding:12px 16px; font-size:12.5px; color:#78350f; }
+  .framing-bar b { font-weight:600; }
+
+  /* KPIs */
+  .kpis { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-bottom:22px; }
+  @media (max-width:820px) { .kpis { grid-template-columns:repeat(2,1fr); } }
+  @media (max-width:460px) { .kpis { grid-template-columns:1fr; } }
+  .kpi { border:1px solid var(--border); border-radius:8px; padding:16px 18px; background:#fafbfd; }
+  .kpi .k-label { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; }
+  .kpi .k-value { font-size:26px; font-weight:700; margin-top:5px; letter-spacing:-.01em; font-variant-numeric:tabular-nums; }
+  .kpi .k-note { font-size:11px; color:var(--muted); margin-top:3px; }
+  .kpi-env { margin-top:7px; display:flex; flex-direction:column; gap:4px; }
+  .kpi-env .er { display:flex; justify-content:space-between; font-size:12px; gap:8px; }
+  .kpi-env .er span:first-child { color:var(--muted); }
+  .kpi-env .er b { font-weight:600; }
+
+  /* Heatmap de chips — escala sequencial teal */
+  .chips-head { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:12px; }
+  .chips-head .ttl { font-size:11px; font-weight:700; color:var(--ink); text-transform:uppercase; letter-spacing:.1em; }
+  .scale-leg { display:inline-flex; align-items:center; gap:5px; font-size:10.5px; color:var(--muted); }
+  .scale-leg span.sw { width:13px; height:13px; border-radius:3px; display:inline-block; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; }
+  .chip { display:inline-flex; align-items:center; font-size:11.5px; padding:5px 11px;
+    border-radius:6px; border:1px solid transparent; }
+  .chip.baixo    { background:var(--teal-baixo-bg); color:var(--teal-baixo-fg); }
+  .chip.moderado { background:var(--teal-mod-bg);   color:var(--teal-mod-fg); }
+  .chip.alto     { background:var(--teal-alto-bg);  color:var(--teal-alto-fg); }
+  .chip.abs      { background:#eef2f7; color:#475569; border-color:#dfe3ec; }
+
+  /* Teias */
+  .radars { display:grid; grid-template-columns:1fr 1fr; gap:8px; align-items:start; }
+  @media (max-width:760px) { .radars { grid-template-columns:1fr; } }
+  .radar-block h3 { font-size:13px; font-weight:600; text-align:center; margin-bottom:2px; }
+  .radar-block p { font-size:11px; color:var(--muted); text-align:center; }
+  .radar-wrap { display:flex; justify-content:center; }
+
+  /* Grupos interpretados */
+  .groups-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(330px,1fr)); gap:14px; }
+  .group-item { border:1px solid var(--border); border-radius:6px; padding:14px 16px; }
+  .group-header { display:flex; align-items:baseline; gap:8px; margin-bottom:8px; flex-wrap:wrap; }
+  .group-name { font-weight:600; font-size:14px; }
+  .group-tech { font-size:11px; color:var(--muted); font-style:italic; }
+  .level-pill { font-size:10px; font-weight:600; padding:2px 9px; border-radius:10px;
+    letter-spacing:.04em; text-transform:uppercase; margin-left:auto; }
+  .level-pill.baixo    { background:var(--teal-baixo-bg); color:var(--teal-baixo-fg); }
+  .level-pill.moderado { background:var(--teal-mod-bg);   color:var(--teal-mod-fg); }
+  .level-pill.alto     { background:var(--teal-alto-bg);  color:var(--teal-alto-fg); }
+  .group-phrase { font-size:13px; color:#374151; line-height:1.55; }
+  .group-note { font-size:11px; color:var(--warn); font-style:italic; margin-top:6px; }
+  .drill { margin-top:10px; }
+  .drill summary { cursor:pointer; font-size:12px; color:var(--accent); }
+  .drill-table { width:100%; border-collapse:collapse; margin-top:8px; }
+  .drill-table td { padding:4px 8px; border-bottom:1px solid var(--border); font-size:12px; }
+  .drill-table tr:last-child td { border-bottom:none; }
+  .drill-table td.gen { font-style:italic; }
+  .g-pct { text-align:right; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .g-more { color:var(--muted); font-style:italic; }
+
+  /* Composição observada */
+  .obs { display:grid; grid-template-columns:480px 1fr; gap:24px; align-items:center; }
+  @media (max-width:680px) { .obs { grid-template-columns:1fr; } }
+  .legend { display:flex; flex-direction:column; gap:6px; font-size:12px; }
+  .legend .row { display:flex; align-items:center; gap:8px; }
+  .legend .sw { width:12px; height:12px; border-radius:3px; flex:0 0 auto; }
+  .div-line { margin-top:14px; padding-top:14px; border-top:1px solid var(--border); }
+  .div-pill { display:inline-block; font-size:12px; font-weight:600; padding:2px 10px;
+    border-radius:10px; background:#eff6ff; color:#1e40af; }
+
+  /* Tabelas genéricas */
+  table.std { width:100%; border-collapse:collapse; font-size:13px; }
+  table.std th { text-align:left; padding:6px 10px; font-weight:500; color:var(--muted);
+    border-bottom:1px solid var(--border); font-size:11px; text-transform:uppercase; }
+  table.std td { padding:6px 10px; border-bottom:1px solid var(--border); }
+  table.std tr:last-child td { border-bottom:none; }
+  .bar-wrap { display:flex; align-items:center; gap:8px; }
+  .bar { height:7px; border-radius:4px; background:var(--accent); min-width:1px; }
+  #trait-search { width:100%; border:1px solid var(--border); border-radius:6px; padding:7px 10px; font-size:13px; margin-bottom:12px; }
+  #trait-body tr.hidden { display:none; }
+  .band { font-weight:600; }
+  .band.acido { color:#b45309; } .band.lig_acido { color:#d97706; }
+  .band.neutro { color:#16a34a; } .band.alcalino { color:#2563eb; }
+  .band.psicro { color:#2563eb; } .band.meso { color:#16a34a; } .band.termo { color:#dc2626; }
+  .band.sal_baixa { color:#16a34a; } .band.sal_mod { color:#d97706; } .band.sal_alta { color:#dc2626; }
+
+  /* Evidência PCoA */
+  .evi-grid { display:grid; grid-template-columns:1fr 320px; gap:20px; align-items:start; }
+  @media (max-width:760px) { .evi-grid { grid-template-columns:1fr; } }
+  #pcoa-wrap { height:320px; position:relative; }
+  tr.highlight td { background:#eff6ff; }
+  .pcoa-note { font-size:11px; color:var(--muted); margin-top:8px; }
+
+  /* Base de referência */
+  #refbase-card { background:#f0faf2; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  .refbase-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-bottom:18px; }
+  @media (max-width:820px) { .refbase-grid { grid-template-columns:repeat(2,1fr); } }
+  @media (max-width:460px) { .refbase-grid { grid-template-columns:1fr; } }
+  .refbase-grid .kpi .k-value { font-size:24px; }
+  .refbase-meth { font-size:12.5px; color:#374151; line-height:1.6; }
+  .refbase-meth ul { margin:8px 0 0; padding-left:18px; }
+  .refbase-meth li { margin:2px 0; }
+
+  /* Faixa de financiamento PRR (ecrã + PDF) */
+  .funding { max-width:1080px; margin:0 auto 40px; padding:18px 20px 0; border-top:1px solid var(--border);
+    display:flex; flex-direction:column; align-items:center; gap:10px; text-align:center;
+    -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  .funding img { width:100%; max-width:560px; height:auto; }
+  .funding p { font-size:11px; color:var(--muted); max-width:760px; line-height:1.5; }
+
+  /* Rodapé */
+  footer.screen { max-width:1080px; margin:0 auto 16px; padding:0 20px; display:flex;
+    justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;
+    font-size:11.5px; color:var(--muted); }
+  .demo-tag { display:inline-block; background:#fef3c7; color:#92400e; font-size:10px; font-weight:600;
+    padding:2px 8px; border-radius:10px; text-transform:uppercase; letter-spacing:.06em; margin-left:8px; }
+
+  #results-section { display:none; flex-direction:column; gap:24px; }
+  .print-only { display:none; }
+
+  /* Rodapé de ações + blocos partilhados ecrã/PDF */
+  .footer-actions { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .limits-list { margin:0; padding-left:18px; font-size:12.5px; color:#374151; line-height:1.6; }
+  .limits-list li { margin:4px 0; }
+  #exec-summary { font-size:13px; color:var(--text); line-height:1.65; }
+  #exec-summary p { margin:0 0 8px; }
+  #exec-summary p:last-child { margin-bottom:0; }
+  #exec-summary .exec-lead { font-size:14.5px; font-weight:600; color:var(--ink); }
+
+  /* Impressão / Exportação PDF */
+  @media print {
+    :root { --bg:#fff; }
+    @page { margin:16mm 14mm 18mm; }
+    body { background:#fff; }
+    .no-print, #upload-card, #trait-search, .btn, footer.screen, header { display:none !important; }
+    .print-only { display:block; }
+    main { margin:0 auto; max-width:100%; padding:0; }
+    .card { box-shadow:none; border:1px solid #ccc; break-inside:avoid; }
+
+    /* Capa */
+    .print-cover { display:flex; flex-direction:column; justify-content:space-between;
+      min-height:248mm; break-after:page; padding:0; text-align:left; }
+    .pc-top { display:flex; justify-content:space-between; align-items:baseline;
+      border-bottom:3px solid #0f2a43; padding-bottom:10px; }
+    .pc-brand { font-size:22px; font-weight:800; color:#0f2a43; letter-spacing:-.02em; }
+    .pc-tag { font-size:12px; color:#5f6775; text-transform:uppercase; letter-spacing:.12em; }
+    .pc-mid h1 { font-size:30px; line-height:1.2; color:#0f2a43; font-weight:800; letter-spacing:-.02em; }
+    .pc-mid .pc-sub { font-size:14px; color:#5f6775; margin-top:12px; max-width:520px; }
+    .pc-meta { margin-top:34px; display:grid; grid-template-columns:140px 1fr; gap:8px 16px; font-size:13px; }
+    .pc-meta dt { color:#5f6775; font-weight:600; }
+    .pc-meta dd { color:#161b26; margin:0; }
+    .pc-bottom { -webkit-print-color-adjust:exact; print-color-adjust:exact; border-top:1px solid #ccc; padding-top:14px; }
+    .pc-bottom img { width:100%; max-width:460px; height:auto; }
+    .pc-bottom p { font-size:10px; color:#5f6775; margin-top:8px; max-width:560px; line-height:1.5; }
+
+    /* Cabeçalho corrente após a capa */
+    .print-head { display:flex; justify-content:space-between; gap:16px; align-items:baseline;
+      padding:0 0 8px; margin-bottom:16px; font-size:10.5px; color:#444;
+      border-bottom:1px solid #ccc; }
+
+    .funding { break-inside:avoid; border-top:1px solid #ccc; }
+    .print-foot { padding:12px 0 0; font-size:10px; color:#555; border-top:1px solid #ccc; margin-top:16px; }
+    #trait-body tr.hidden { display:table-row; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>AgroBiome Digital — Perfil Funcional do Microbioma do Solo</h1>
+  <p>Inferir traços funcionais por comparação com a coleção piloto de viticultura</p>
+</header>
+
+<!-- Capa do relatório (só em PDF) -->
+<div class="print-only print-cover">
+  <div class="pc-top">
+    <div class="pc-brand">AgroBiome Digital</div>
+    <div class="pc-tag">AppGenomics</div>
+  </div>
+  <div class="pc-mid">
+    <h1>Relatório de Perfil Funcional do Microbioma do Solo</h1>
+    <p class="pc-sub">Inferência de traços funcionais por comparação composicional com a coleção de referência de viticultura</p>
+    <dl class="pc-meta" id="cover-meta"></dl>
+  </div>
+  <div class="pc-bottom">
+    <img src="assets/barra_logos_prr.png"
+         alt="PRR — Plano de Recuperação e Resiliência · República Portuguesa · Financiado pela União Europeia — NextGenerationEU">
+    <p>Projeto AgroBiome Digital, apoiado pelo Plano de Recuperação e Resiliência (PRR), no âmbito dos
+      Vouchers para Startups, com financiamento da União Europeia — NextGenerationEU, através do IAPMEI.</p>
+  </div>
+</div>
+
+<!-- Cabeçalho corrente de impressão (só em PDF, após a capa) -->
+<div class="print-only print-head">
+  <span>AgroBiome Digital · Perfil Funcional do Microbioma do Solo</span>
+  <span id="print-head-meta"></span>
+</div>
+
+<main>
+
+  <!-- Upload -->
+  <div class="card no-print" id="upload-card">
+    <h2>Nova amostra</h2>
+    <div class="upload-row">
+      <div class="field">
+        <label>Perfil taxonómico</label>
+        <input type="file" id="file-input" accept=".txt">
+      </div>
+      <div class="field">
+        <label>Amostras a combinar</label>
+        <select id="neighbor-count">
+          <option value="1" selected>1</option>
+          <option value="2">2</option>
+          <option value="3">3</option>
+        </select>
+      </div>
+      <button class="btn" id="analyze-btn" disabled>Analisar</button>
+      <button class="btn ghost" id="example-btn" disabled>Carregar amostra de exemplo</button>
+    </div>
+
+    <details id="meta-details" open>
+      <summary>Metadados agronómicos <span class="meta-opt">(opcional)</span></summary>
+      <p class="sub" style="margin-top:10px">Contexto da amostra, preenchido por si. Não influencia a análise —
+        serve para identificar a parcela no relatório, no PDF e no ficheiro de dados exportado.</p>
+      <div class="meta-grid">
+        <div class="field"><label for="m-nome">Nome da amostra / parcela</label><input type="text" id="m-nome" placeholder="ex.: Talhão Norte"></div>
+        <div class="field"><label for="m-regiao">Região / DOC</label><input type="text" id="m-regiao" placeholder="ex.: Douro"></div>
+        <div class="field"><label for="m-cultura">Cultura</label><input type="text" id="m-cultura" placeholder="ex.: Vinha"></div>
+        <div class="field"><label for="m-casta">Casta(s)</label><input type="text" id="m-casta" placeholder="ex.: Touriga Nacional"></div>
+        <div class="field"><label for="m-data">Data de colheita</label><input type="date" id="m-data"></div>
+        <div class="field"><label for="m-solo">Tipo de solo</label><input type="text" id="m-solo" placeholder="ex.: franco-argiloso"></div>
+        <div class="field"><label for="m-modo">Modo de produção</label>
+          <select id="m-modo"><option value="">—</option><option>Convencional</option><option>Produção integrada</option><option>Biológico</option><option>Biodinâmico</option></select></div>
+        <div class="field"><label for="m-coberto">Coberto vegetal</label>
+          <select id="m-coberto"><option value="">—</option><option>Sim</option><option>Parcial</option><option>Não</option></select></div>
+        <div class="field"><label for="m-rega">Rega</label>
+          <select id="m-rega"><option value="">—</option><option>Sequeiro</option><option>Gota-a-gota</option><option>Aspersão</option><option>Outra</option></select></div>
+        <div class="field"><label for="m-fert">Fertilização / bioestimulantes recentes</label><input type="text" id="m-fert" placeholder="ex.: composto, há 2 meses"></div>
+        <div class="field meta-wide"><label for="m-obs">Observações</label><textarea id="m-obs" rows="2" placeholder="Notas adicionais sobre a parcela ou a colheita."></textarea></div>
+      </div>
+      <div class="meta-actions">
+        <button type="button" class="btn ghost" id="meta-example-btn" onclick="fillExampleMetadata()">Preencher com exemplo</button>
+        <button type="button" class="btn ghost" id="meta-clear-btn" onclick="clearMetadata()">Limpar</button>
+      </div>
+    </details>
+
+    <div id="status" class="hidden"></div>
+  </div>
+
+  <!-- Base de referência e metodologia (sempre visível) -->
+  <div class="card" id="refbase-card">
+    <h2>Base de dados de referência</h2>
+    <p class="sub">Coleção de referência AgroBiome — amostras de solo de vinha consolidadas de
+      repositórios públicos (ENA/SRA) e de amostras próprias num espaço comparativo comum.</p>
+    <div class="refbase-grid" id="refbase-grid"></div>
+    <div class="refbase-meth">
+      A comparação é feita por <b>composição taxonómica ao nível de género</b>; a leitura funcional
+      é <b>inferida por proximidade</b> com amostras de referência anotadas por traços funcionais.
+    </div>
+  </div>
+
+  <!-- Resultados -->
+  <div id="results-section">
+
+    <!-- Resumo executivo (só em PDF) -->
+    <div class="card print-only" id="exec-card">
+      <h2>Resumo executivo</h2>
+      <div id="exec-summary"></div>
+    </div>
+
+    <!-- Identificação e metadados (só se preenchidos) -->
+    <div class="card" id="meta-card" style="display:none">
+      <h2>Identificação da amostra</h2>
+      <dl class="meta-readout" id="meta-readout"></dl>
+    </div>
+
+    <!-- §4 Faixa persistente -->
+    <div class="framing-bar">
+      <span>&#9888;</span>
+      <span>Os indicadores exprimem o <b>potencial microbiano inferido</b> a partir da composição da
+      comunidade — leitura comparativa face à coleção, <b>não</b> uma medição química ou de atividade do
+      solo. A plataforma descreve o estado microbiano.</span>
+    </div>
+
+    <!-- §5 Painel-sumário -->
+    <div class="card">
+      <h2>Sumário da amostra</h2>
+      <div class="kpis" id="kpis"></div>
+      <div class="chips-head">
+        <span class="ttl">Níveis por grupo (vista rápida) — 17 grupos</span>
+        <span class="scale-leg">baixo
+          <span class="sw" style="background:var(--teal-baixo-bg)"></span>
+          <span class="sw" style="background:var(--teal-mod-bg)"></span>
+          <span class="sw" style="background:var(--teal-alto-bg)"></span> alto</span>
+      </div>
+      <div class="chips" id="chips"></div>
+    </div>
+
+    <!-- §7 Teias -->
+    <div class="card">
+      <h2>Assinatura funcional — duas teias</h2>
+      <p class="sub">Cada eixo é a posição relativa da amostra face à coleção (centro = fundo da distribuição, bordo = topo).</p>
+      <div class="radars">
+        <div class="radar-block">
+          <h3>Ciclos biogeoquímicos</h3>
+          <div class="radar-wrap" id="radar1"></div>
+        </div>
+        <div class="radar-block">
+          <h3>Matéria orgânica, função e condição</h3>
+          <div class="radar-wrap" id="radar2"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- §8 Perfil interpretado -->
+    <div class="card">
+      <h2>Perfil funcional interpretado</h2>
+      <p class="sub">Abra cada grupo para ver os géneros que mais contribuem.</p>
+      <div class="groups-grid" id="interpret-groups"></div>
+    </div>
+
+    <!-- §9 Composição observada -->
+    <div class="card">
+      <h2>Composição da comunidade (observada)</h2>
+      <p class="sub">O que está presente na amostra — distinto do potencial funcional inferido acima.</p>
+      <div class="obs">
+        <div class="radar-wrap" id="sunburst"></div>
+        <div>
+          <div class="legend" id="sunburst-legend"></div>
+          <div class="div-line" id="diversity-line"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- §10 Indicadores funcionais -->
+    <div class="card">
+      <h2>Indicadores funcionais (traço a traço)</h2>
+      <p class="sub">Fração da comunidade que possui cada função. Camada de maior detalhe — pesquise para localizar um traço.</p>
+      <input type="text" id="trait-search" placeholder="Filtrar indicadores…">
+      <table class="std" id="traits-table">
+        <thead><tr><th style="width:58%">Indicador</th><th>% da comunidade</th></tr></thead>
+        <tbody id="trait-body"></tbody>
+      </table>
+      <div id="trait-toggle-wrap" class="no-print" style="margin-top:10px"></div>
+    </div>
+
+    <!-- §11 Ótimos ambientais -->
+    <div class="card">
+      <h2>Ótimos ambientais (preferência da comunidade)</h2>
+      <p class="sub">Inferidos da preferência ambiental dos microrganismos presentes — escala absoluta com bandas de referência, não medição do solo.</p>
+      <table class="std"><tbody id="env-body"></tbody></table>
+    </div>
+
+    <!-- §12 Evidência do match -->
+    <div class="card">
+      <h2>Como chegámos a este resultado</h2>
+      <p class="sub">O perfil funcional acima é importado das amostras mais semelhantes da coleção, por proximidade composicional (Bray-Curtis). Os traços nunca entram no cálculo do match.</p>
+      <div class="evi-grid">
+        <div>
+          <div id="pcoa-wrap"><canvas id="pcoa-chart"></canvas></div>
+          <p class="pcoa-note" id="pcoa-note"></p>
+        </div>
+        <div>
+          <table class="std" id="neighbors-table">
+            <thead><tr><th>#</th><th>Amostra</th><th>Distância</th></tr></thead>
+            <tbody id="neighbors-body"></tbody>
+          </table>
+          <p style="font-size:11px;color:var(--muted);margin-top:10px">Amostras mais semelhantes da coleção.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Metodologia e limitações (só em PDF) -->
+    <div class="card print-only" id="limits-card">
+      <h2>Metodologia</h2>
+      <p class="sub">Enquadramento da leitura. Ler em conjunto com os resultados acima.</p>
+      <ul class="limits-list">
+        <li><b>Marcador e resolução:</b> 16S rRNA, análise ao nível de género; não há resolução fiável a nível de espécie.</li>
+        <li><b>Comparação:</b> distância <b>Bray-Curtis</b> sobre a composição de géneros; ordenação por <b>PCoA</b>, com a amostra nova posicionada por projeção fora-da-amostra (fórmula de Gower).</li>
+        <li><b>Anotação funcional:</b> traços <b>inferidos por proximidade</b> a amostras de referência anotadas (base metaTraits, ao nível de género). Não constitui medição direta de atividade biológica do solo.</li>
+        <li><b>Régua relativa:</b> os níveis (baixo/moderado/alto) são percentis face à coleção de referência, não valores absolutos universais.</li>
+        <li><b>Controlo de qualidade:</b> amostras com falha de sequenciação são excluídas da referência.</li>
+        <li><b>Natureza do relatório:</b> leitura comparativa de potencial microbiano inferido, para apoio à decisão.</li>
+      </ul>
+    </div>
+
+    <!-- Rodapé de impressão (só em PDF) -->
+    <div class="print-only print-foot">
+      AppGenomics · base de dados de referência processada com Kraken2/Bracken e metaTraits ·
+      leitura comparativa de potencial funcional inferido, não medição direta.
+    </div>
+
+  </div><!-- /results-section -->
+
+</main>
+
+<footer class="screen">
+  <span id="footer-text">AppGenomics · base de dados de referência processada com Kraken2/Bracken e metaTraits.</span>
+  <span class="footer-actions">
+    <button class="btn ghost" id="export-json-btn" onclick="exportReportJSON()" style="display:none">Exportar dados (JSON)</button>
+    <button class="btn" id="export-btn" onclick="window.print()" style="display:none">Exportar PDF</button>
+  </span>
+</footer>
+
+<!-- Faixa de financiamento PRR (ecrã + PDF) -->
+<div class="funding">
+  <img src="assets/barra_logos_prr.png"
+       alt="PRR — Plano de Recuperação e Resiliência · República Portuguesa · Financiado pela União Europeia — NextGenerationEU">
+  <p>Projeto AgroBiome Digital, apoiado pelo Plano de Recuperação e Resiliência (PRR), no âmbito dos
+    Vouchers para Startups, com financiamento da União Europeia — NextGenerationEU, através do IAPMEI.</p>
+</div>
+
+<script>
+// ===========================================================================
+// Estado / dados estáticos
+// ===========================================================================
+let compData=null, pcoaData=null, groupScores=null, traitNames=null, traitNamesPt=null, genusGroups=null;
+let collShannon=null;     // Shannon de cada amostra da coleção
+let pcoaChart=null;
+let lastReport=null;      // último relatório gerado (fonte do export JSON)
+let COLLECTION_SIZE = 0;     // nº de amostras da coleção; definido ao carregar os dados
+const TRAITS_PREVIEW = 20;   // §10: indicadores visíveis antes de "Mostrar todos"
+
+// Traços a não mostrar na app (irrelevantes para solo / clínicos). Filtrados em §10 e na contagem de indicadores (§5).
+// Traços não mostrados na app. Os 2 primeiros são clínicos; os 5 seguintes foram
+// retirados da tradução (tracos_traducao.csv) e recategorizados como sem_relevancia
+// em classificacao_tracos.csv — listados aqui para correção imediata sem regenerar
+// (na próxima regeneração já nem entram no featureObj). Ver revisão do pipeline.
+const EXCLUDED_TRAITS = new Set(['growth_blood_agar','presence_of_hemolysis',
+  'enzyme_activity_catalase_ec1_11_1_6','enzyme_activity_oxidase','produces_melanin',
+  'required_for_growth_biotin','required_for_growth_cobalamin']);
+
+async function loadStaticData(){
+  setStatus('A carregar dados de referência…','info');
+  try {
+    [compData,pcoaData,groupScores,traitNames,traitNamesPt,genusGroups] = await Promise.all([
+      fetch('data/compositions.json').then(r=>r.json()),
+      fetch('data/pcoa.json').then(r=>r.json()),
+      fetch('data/group_scores.json').then(r=>r.json()),
+      fetch('data/trait_names.json').then(r=>r.json()),
+      fetch('data/trait_names_pt.json').then(r=>r.json()),
+      fetch('data/genus_groups.json').then(r=>r.json()),
+    ]);
+    collShannon = computeCollectionShannon();
+    COLLECTION_SIZE = groupScores.samples.length;
+    renderReferenceCard();
+    setStatus('Dados carregados. Selecione um ficheiro Bracken ou carregue a amostra de exemplo.','ok');
+    document.getElementById('example-btn').disabled=false;
+  } catch(e){
+    setStatus('Erro ao carregar dados de referência. Execute via servidor HTTP (python -m http.server 8000) — o protocolo file:// não é suportado.','error');
+  }
+}
+
+// ===========================================================================
+// Parser Bracken (réplica de bracken_to_profile.py) — guarda também a linhagem
+// ===========================================================================
+function parseBrackenReport(text){
+  const genera={}; const stack=[]; let totalReads=null;
+  for(const raw of text.split('\n')){
+    if(!raw.trim()) continue;
+    const parts=raw.split('\t');
+    if(parts.length<6) continue;
+    const readsClade=parseInt(parts[1]), readsTaxon=parseInt(parts[2]);
+    const rank=parts[3], taxid=parseInt(parts[4]), nameField=parts[5];
+    if(isNaN(readsClade)||isNaN(readsTaxon)||isNaN(taxid)) continue;
+    const nameStripped=nameField.replace(/^ +/,'');
+    const depth=Math.floor((nameField.length-nameStripped.length)/2);
+    if(totalReads===null) totalReads=readsClade;
+    while(stack.length>0 && stack[stack.length-1].depth>=depth) stack.pop();
+    stack.push({depth,rank,taxid,name:nameStripped});
+    if(rank==='G'){
+      const anc={};
+      for(let i=0;i<stack.length-1;i++){
+        const e=stack[i];
+        if('DPCOF'.includes(e.rank) && e.rank.length===1) anc[e.rank]=e.name;
+      }
+      genera[taxid]={taxid,name:nameStripped,reads:readsTaxon,
+        lineage:{D:anc.D||'',P:anc.P||'',C:anc.C||'',O:anc.O||'',F:anc.F||''}};
+    } else if(rank==='S'){
+      for(let i=stack.length-2;i>=0;i--){
+        if(stack[i].rank==='G'){
+          if(genera[stack[i].taxid]!==undefined) genera[stack[i].taxid].reads+=readsTaxon;
+          break;
+        }
+      }
+    }
+  }
+  if(!totalReads) throw new Error('Não foi possível determinar o total de reads. É um relatório Bracken válido?');
+  return {totalReads, genera:Object.values(genera).filter(g=>g.reads>0)};
+}
+
+// ===========================================================================
+// Bray-Curtis + k-NN
+// ===========================================================================
+function buildQueryVector(parsedGenera, refGenera){
+  const map={}; let total=0;
+  for(const g of parsedGenera){ map[g.name]=(map[g.name]||0)+g.reads; total+=g.reads; }
+  if(total===0) throw new Error('Sem reads ao nível de género no ficheiro carregado.');
+  return refGenera.map(g=>(map[g]||0)/total);
+}
+function brayCurtis(a,b){
+  let num=0,den=0;
+  for(let i=0;i<a.length;i++){ num+=Math.abs(a[i]-b[i]); den+=a[i]+b[i]; }
+  return den===0?0:num/den;
+}
+// Distâncias Bray-Curtis a TODAS as amostras da coleção (ordem de compData.samples).
+function allDists(queryVec){
+  const {genera,samples,matrix}=compData; const n=genera.length;
+  return samples.map((sid,j)=>{
+    let num=0,den=0;
+    for(let i=0;i<n;i++){ const a=queryVec[i],b=matrix[i][j]; num+=Math.abs(a-b); den+=a+b; }
+    return {id:sid, dist:den===0?0:num/den};
+  });
+}
+// Projeção out-of-sample (fórmula de Gower) no espaço PCoA da coleção. Usa as
+// distâncias a todas as referências → posição geométrica fiel (mostra outliers),
+// independente de quantos vizinhos se combinam no perfil. Divide por sqrt(eval)
+// para bater com a convenção das coords de referência (U*sqrt(eval)).
+function projectGower(distById){
+  const P=pcoaData.proj, ids=pcoaData.samples, N=ids.length;
+  const d2=ids.map(id=>{ const d=distById[id]; return d*d; });
+  const md2=d2.reduce((a,b)=>a+b,0)/N;
+  let s1=0,s2=0;
+  for(let j=0;j<N;j++){
+    const a=-0.5*(d2[j]-md2-P.col_mean_d2[j]+P.grand_mean_d2);
+    s1+=P.evec1[j]*a; s2+=P.evec2[j]*a;
+  }
+  return {pc1:s1/Math.sqrt(P.eval1), pc2:s2/Math.sqrt(P.eval2)};
+}
+// Pesos dos vizinhos = semelhança (1 − Bray-Curtis) normalizada. N=1 → [1].
+function neighborWeights(ns){
+  const sims=ns.map(n=>Math.max(1e-9, 1-n.dist));
+  const tot=sims.reduce((a,b)=>a+b,0);
+  return sims.map(x=>x/tot);
+}
+// Média ponderada de perfis de traços (frações 0–1; chaves ausentes = 0).
+function combineFeatureObjs(objs, weights){
+  const out={};
+  objs.forEach((o,i)=>{ const w=weights[i]; for(const k in o) out[k]=(out[k]||0)+w*o[k]; });
+  return out;
+}
+
+// ===========================================================================
+// Diversidade — Shannon
+// ===========================================================================
+function shannon(props){
+  let h=0;
+  for(const p of props){ if(p>0) h-=p*Math.log(p); }
+  return h;
+}
+function computeCollectionShannon(){
+  const {genera,samples,matrix}=compData;
+  return samples.map((_,j)=>{
+    const col=[];
+    for(let i=0;i<genera.length;i++) col.push(matrix[i][j]);
+    return shannon(col);
+  });
+}
+function shannonFromGenera(parsedGenera){
+  let total=0; for(const g of parsedGenera) total+=g.reads;
+  return shannon(parsedGenera.map(g=>g.reads/total));
+}
+
+// ===========================================================================
+// Régua relativa (percentis)
+// ===========================================================================
+function percentileRank(value,refArray,excludeIdxs){
+  const ex=excludeIdxs&&excludeIdxs.length ? new Set(excludeIdxs) : null;
+  const ref=ex ? refArray.filter((_,i)=>!ex.has(i)) : refArray;
+  const below=ref.filter(v=>v<value).length;
+  return below/ref.length;
+}
+function levelFromPct(p){ return p<1/3?'baixo':(p<2/3?'moderado':'alto'); }
+
+// ===========================================================================
+// Grupo 11 — pH e temperatura: bandas ABSOLUTAS (escala universal: 0–14 / °C).
+// Salinidade: ver salinityBand (régua RELATIVA — a escala % NaCl não discrimina
+// solo de vinha, todas ligeiramente halófilas; o valor absoluto continua exibido).
+// ===========================================================================
+const PH_BANDS=[{max:6.0,cls:'acido',label:'ácido'},{max:6.5,cls:'lig_acido',label:'ligeiramente ácido'},
+  {max:7.5,cls:'neutro',label:'neutro'},{max:Infinity,cls:'alcalino',label:'alcalino'}];
+const TEMP_BANDS=[{max:20,cls:'psicro',label:'psicrófila'},{max:40,cls:'meso',label:'mesófila'},
+  {max:Infinity,cls:'termo',label:'termófila'}];
+function getBand(v,bands){ if(v==null) return {cls:'',label:'sem dados'}; return bands.find(b=>v<b.max)||bands[bands.length-1]; }
+// Salinidade: classificação relativa (percentil da coleção g11.sal, vizinhos
+// consultados excluídos — igual aos outros grupos). Reutiliza as cores sal_*.
+const SAL_LVL={baixo:{cls:'sal_baixa',label:'baixa'},moderado:{cls:'sal_mod',label:'moderada'},alto:{cls:'sal_alta',label:'alta'}};
+function salinityBand(sal,excludeIdxs){
+  if(sal==null||!groupScores.g11||!groupScores.g11.sal) return {cls:'',label:'sem dados',pct:null};
+  const pct=percentileRank(sal,groupScores.g11.sal,excludeIdxs);
+  return {...SAL_LVL[levelFromPct(pct)],pct};
+}
+
+// ===========================================================================
+// Definição dos grupos (18 = 17 discretos + grupo 11)
+// ===========================================================================
+const GROUP_DEFS=[
+  {id:'1a',name:'Fixação de azoto',tech:'diazotrofia, nitrogenase',
+   phrases:{baixo:'Poucos microrganismos capazes de captar azoto do ar — habitual, é sempre uma minoria (potencial de fixação de azoto abaixo do habitual).',moderado:'Capacidade de captar azoto do ar dentro do habitual (potencial de fixação de azoto moderado).',alto:'Mais microrganismos do que o habitual capazes de captar azoto do ar (potencial de fixação de azoto elevado).'}},
+  {id:'1b',name:'Nitrificação',tech:'nitrificação, oxidação de amónia',
+   phrases:{baixo:'Conversão de amónio em nitrato abaixo do habitual.',moderado:'Conversão de amónio em nitrato dentro do habitual.',alto:'Conversão de amónio em nitrato acima do habitual — nitrato mais disponível, mas também mais sujeito a lixiviação.'}},
+  {id:'1c',name:'Desnitrificação / redução de nitrato',tech:'desnitrificação, redução de nitrato/nitrito',
+   phrases:{baixo:'Poucos sinais de perda de azoto por via gasosa (desnitrificação abaixo do habitual).',moderado:'Sinais de perda gasosa de azoto dentro do habitual.',alto:'Sinais acima do habitual de perda de azoto por via gasosa — associada a zonas com pouco oxigénio.'}},
+  {id:'1d',name:'Amonificação / mineralização de azoto',tech:'amonificação, urease',
+   phrases:{baixo:'Libertação de azoto a partir de matéria orgânica abaixo do habitual.',moderado:'Libertação de azoto a partir de matéria orgânica dentro do habitual.',alto:'Forte capacidade de libertar azoto a partir da matéria orgânica do solo (potencial de amonificação/mineralização elevado).'}},
+  {id:'2',name:'Arejamento do solo',tech:'equilíbrio aeróbios/anaeróbios',
+   phrases:{baixo:'Circulação de ar abaixo do habitual — compatível com solo mais compactado ou húmido.',moderado:'Circulação de ar dentro do habitual.',alto:'Boa circulação de ar — solo bem arejado e drenado.'}},
+  {id:'3a',name:'Decomposição — fibra e polímeros vegetais',tech:'celulose, xilano, amido',
+   phrases:{baixo:'Capacidade de decompor fibra vegetal abaixo do habitual.',moderado:'Capacidade de decompor fibra vegetal dentro do habitual.',alto:'Comunidade bem dotada para decompor fibras e polímeros vegetais (potencial de degradação de celulose/hemicelulose elevado).'},
+   note:'A decomposição de celulose e lenhina é feita sobretudo por fungos, invisíveis a este método; um valor baixo não significa ausência.'},
+  {id:'3b',name:'Decomposição — proteínas',tech:'proteólise — caseína, gelatina, colagénio',
+   phrases:{baixo:'Capacidade de decompor matéria proteica abaixo do habitual.',moderado:'Capacidade de decompor matéria proteica dentro do habitual.',alto:'Capacidade de decompor matéria proteica acima do habitual.'}},
+  {id:'3c',name:'Decomposição — compostos recalcitrantes / poluentes',tech:'degradação de aromáticos, hidrocarbonetos',
+   phrases:{baixo:'Poucos sinais de capacidade para degradar compostos persistentes ou poluentes.',moderado:'Capacidade de degradar compostos persistentes dentro do habitual.',alto:'Capacidade acima do habitual para degradar compostos persistentes ou poluentes (potencial de biorremediação).'}},
+  {id:'3d',name:'Decomposição — geral',tech:'quimio-heterotrofia, fermentação',
+   phrases:{baixo:'Atividade geral de decomposição abaixo do habitual.',moderado:'Atividade geral de decomposição dentro do habitual.',alto:'Atividade geral de decomposição acima do habitual.'}},
+  {id:'4',name:'Enxofre / sinais de anoxia',tech:'ciclo do enxofre',
+   phrases:{baixo:'Sem sinais relevantes de zonas sem oxigénio (esperado em solo arejado).',moderado:'Alguns sinais de microambientes sem oxigénio.',alto:'Sinais acima do habitual de zonas sem oxigénio — compatível com encharcamento ou compactação.'}},
+  {id:'5',name:'Metilotrofia / metanotrofia',tech:'oxidação de metano e metanol',
+   phrases:{baixo:'Poucos microrganismos que consomem metano ou metanol.',moderado:'Consumo de compostos de um carbono dentro do habitual.',alto:'Mais microrganismos do que o habitual que consomem metano/metanol — relevante para mitigar emissões de metano.'}},
+  {id:'6',name:'Ferro e manganês (redox)',tech:'redução/oxidação de Fe e Mn',
+   phrases:{baixo:'Poucos sinais de transformação de ferro/manganês.',moderado:'Capacidade intermédia de oxidar e reduzir ferro e manganês (potencial redox de Fe/Mn moderado).',alto:'Sinais acima do habitual de transformação de ferro/manganês — indicador de condições de redução, associadas a encharcamento.'}},
+  {id:'7',name:'Fósforo',tech:'fosfatases — mineralização de P',
+   phrases:{baixo:'Capacidade de disponibilizar fósforo abaixo do habitual.',moderado:'Capacidade de disponibilizar fósforo dentro do habitual.',alto:'Capacidade de disponibilizar fósforo acima do habitual — mineralização ativa de fósforo do solo.'}},
+  {id:'8',name:'Promoção de crescimento vegetal (PGP)',tech:'auxina, sideróforos, ACC-deaminase',
+   phrases:{baixo:'Poucos sinais de microrganismos promotores de crescimento vegetal.',moderado:'Presença intermédia de traços associados à promoção de crescimento das plantas (potencial PGP moderado).',alto:'Presença acima do habitual de microrganismos promotores de crescimento — hormonas vegetais, captação de ferro e potencial de biocontrolo.'}},
+  {id:'9',name:'Carbono autotrófico / fototrofia',tech:'fixação de CO₂, fototrofia, RuBisCO',
+   phrases:{baixo:'Poucos microrganismos que fixam carbono diretamente.',moderado:'Capacidade de fixação de carbono dentro do habitual.',alto:'Mais microrganismos do que o habitual capazes de fixar carbono diretamente (fototrofia/quimioautotrofia).'}},
+  {id:'10',name:'Resistência a stress',tech:'resiliência — esporulação, mobilidade, tolerâncias',
+   phrases:{baixo:'Marcadores de resistência a condições adversas abaixo do habitual.',moderado:'Marcadores de resistência dentro do habitual.',alto:'Comunidade com boa tolerância a seca, salinidade e oscilações (potencial de resiliência ao stress elevado).'}},
+  {id:'12',name:'Agregação / armazenamento',tech:'exopolissacáridos, PHB/PHA',
+   phrases:{baixo:'Produção de substâncias que agregam o solo abaixo do habitual.',moderado:'Produção de substâncias que agregam o solo dentro do habitual.',alto:'Produção acima do habitual de substâncias que ajudam a estruturar o solo e a reter água.'}},
+];
+
+// Chips (18) e teias — ordem e rótulos curtos
+const CHIP_DEFS=[
+  {id:'1a',l:'N-fixação'},{id:'1b',l:'N-nitrificação'},{id:'1c',l:'N-desnitrif.'},{id:'1d',l:'N-amonificação'},
+  {id:'4',l:'Enxofre/anoxia'},{id:'6',l:'Fe/Mn redox'},{id:'5',l:'Metilotrofia'},{id:'9',l:'C autotrófico'},
+  {id:'7',l:'Fósforo'},{id:'3a',l:'Decomp. fibras'},{id:'3b',l:'Decomp. proteínas'},{id:'3c',l:'Decomp. xenobiót.'},
+  {id:'3d',l:'Decomp. geral'},{id:'8',l:'PGP'},{id:'10',l:'Stress'},{id:'2',l:'Arejamento'},
+  {id:'12',l:'Agregação'},
+];
+const RADAR1=[['1a','N: fixação'],['1b','N: nitrificação'],['1c','N: desnitrif.'],['1d','N: amonificação'],
+  ['4','Enxofre/anoxia'],['6','Fe/Mn redox'],['5','Metilotrofia'],['9','C autotróf.'],['7','Fósforo']];
+const RADAR2=[['3a','Decomp. fibras'],['3b','Decomp. proteínas'],['3c','Decomp. xenobiót.'],['3d','Decomp. geral'],
+  ['8','PGP'],['10','Stress'],['2','Arejamento'],['12','Agregação']];
+
+// ===========================================================================
+// Helpers de tradução / nome de traço
+// ===========================================================================
+function traitLabel(slug){ return traitNamesPt[slug] || traitNames[slug] || slug.replace(/_/g,' '); }
+
+// ===========================================================================
+// Render — Base de referência (números derivados dos dados, sem hardcodes)
+// ===========================================================================
+function renderReferenceCard(){
+  const nSamples = COLLECTION_SIZE;
+  const nGenera  = compData.genera.length;
+  const nGroups  = CHIP_DEFS.length;   // grupos/subgrupos funcionais discretos
+  const nIndic   = Object.keys(traitNamesPt).filter(s=>!EXCLUDED_TRAITS.has(s)).length;
+  const kpi=(label,value,note)=>`<div class="kpi"><div class="k-label">${label}</div>`+
+    `<div class="k-value">${value}</div><div class="k-note">${note}</div></div>`;
+  document.getElementById('refbase-grid').innerHTML =
+    kpi('Amostras de referência', nSamples.toLocaleString('pt-PT'), 'solo de vinha, coleção ativa')+
+    kpi('Géneros na matriz', nGenera.toLocaleString('pt-PT'), 'espaço de comparação composicional')+
+    kpi('Indicadores funcionais', nIndic.toLocaleString('pt-PT'), 'traços apresentados na plataforma')+
+    kpi('Grupos funcionais', nGroups+' + ótimos', 'grupos/subgrupos + ótimos ambientais');
+}
+
+// ===========================================================================
+// Render — KPIs (§5.1)
+// ===========================================================================
+function renderKPIs(ctx){
+  const {parsedGenera, queryShannon, featureObj, excludeIdxs} = ctx;
+  const nGenera=parsedGenera.length;
+  const divPct=percentileRank(queryShannon, collShannon, ctx.excludeShannonIdxs);
+  const divLvl=levelFromPct(divPct); const divLabel={baixo:'Baixa',moderado:'Moderada',alto:'Alta'}[divLvl];
+
+  // indicadores >5% sobre o universo dos 360 traços apresentados (chaves de traitNamesPt)
+  let n5=0;
+  for(const slug of Object.keys(traitNamesPt)){
+    if(EXCLUDED_TRAITS.has(slug)) continue;
+    const v=featureObj[slug+'.true'];
+    if(v!==undefined && v>0.05) n5++;
+  }
+  const ph=featureObj['ph_growth.mean'], temp=featureObj['temperature_growth.mean'], sal=featureObj['salinity_growth.mean'];
+  const phB=getBand(ph,PH_BANDS), tempB=getBand(temp,TEMP_BANDS), salB=salinityBand(sal,excludeIdxs);
+
+  document.getElementById('kpis').innerHTML=`
+    <div class="kpi"><div class="k-label">Géneros detetados</div>
+      <div class="k-value">${nGenera}</div><div class="k-note">após colapso ao nível de género</div></div>
+    <div class="kpi"><div class="k-label">Diversidade da comunidade</div>
+      <div class="k-value">${divLabel}</div>
+      <div class="k-note">Shannon ${fmt(queryShannon,2)} · percentil ${Math.round(divPct*100)}º na coleção</div></div>
+    <div class="kpi"><div class="k-label">Indicadores funcionais</div>
+      <div class="k-value">${n5}</div><div class="k-note">traços presentes em &gt;5% da comunidade</div></div>
+    <div class="kpi"><div class="k-label">Ótimos ambientais</div>
+      <div class="kpi-env">
+        <div class="er"><span>pH</span><b class="band ${phB.cls}">${phB.label}</b></div>
+        <div class="er"><span>temperatura</span><b class="band ${tempB.cls}">${tempB.label}</b></div>
+        <div class="er"><span>salinidade</span><b class="band ${salB.cls}">${salB.label}</b></div>
+      </div>
+      <div class="k-note" style="margin-top:7px">preferência inferida · detalhe abaixo</div></div>`;
+  return {divLabel, divPct, queryShannon, nGenera, n5,
+    env:{ph:{mean:ph,label:phB.label}, temp:{mean:temp,label:tempB.label}, sal:{mean:sal,label:salB.label,pct:salB.pct}}};
+}
+
+// ===========================================================================
+// Régua de grupo (percentil do score do match na coleção)
+// ===========================================================================
+function groupScore(gid, idxs, weights){
+  const ref=groupScores.groups[gid];
+  if(!ref) return null;
+  let s=0; for(let i=0;i<idxs.length;i++) s+=weights[i]*ref[idxs[i]];
+  return s;
+}
+function groupPct(gid, idxs, weights, excludeIdxs){
+  const ref=groupScores.groups[gid];
+  if(!ref) return null;
+  return percentileRank(groupScore(gid,idxs,weights), ref, excludeIdxs);
+}
+
+// ===========================================================================
+// Render — chips (§5.2)
+// ===========================================================================
+function renderChips(idxs, weights, excludeIdxs){
+  const el=document.getElementById('chips'); el.innerHTML='';
+  for(const c of CHIP_DEFS){
+    const div=document.createElement('div');
+    if(c.abs){ div.className='chip abs'; div.title='Lido em escala absoluta (ver Ótimos ambientais)'; div.textContent=c.l; }
+    else {
+      const p=groupPct(c.id,idxs,weights,excludeIdxs); const lvl=levelFromPct(p);
+      div.className='chip '+lvl; div.textContent=c.l;
+    }
+    el.appendChild(div);
+  }
+}
+
+// ===========================================================================
+// Render — teias SVG (§7)
+// ===========================================================================
+function radarSVG(axes, values, color){
+  const cx=250,cy=215,R=130,n=axes.length;
+  const ang=i=>(-90+i*360/n)*Math.PI/180;
+  let s=`<svg viewBox="0 0 500 420" width="100%" style="max-width:480px">`;
+  for(let g=1;g<=4;g++){ const r=R*g/4;
+    s+=`<polygon points="${axes.map((_,i)=>`${(cx+r*Math.cos(ang(i))).toFixed(1)},${(cy+r*Math.sin(ang(i))).toFixed(1)}`).join(' ')}" fill="none" stroke="#e0e3ea" stroke-width="1"/>`; }
+  axes.forEach((_,i)=>{ s+=`<line x1="${cx}" y1="${cy}" x2="${(cx+R*Math.cos(ang(i))).toFixed(1)}" y2="${(cy+R*Math.sin(ang(i))).toFixed(1)}" stroke="#e0e3ea" stroke-width="1"/>`; });
+  const pt=(v,i)=>{ const r=R*Math.max(0.03,Math.min(1,v)); return `${(cx+r*Math.cos(ang(i))).toFixed(1)},${(cy+r*Math.sin(ang(i))).toFixed(1)}`; };
+  s+=`<polygon points="${values.map((v,i)=>pt(v,i)).join(' ')}" fill="${color}30" stroke="${color}" stroke-width="2"/>`;
+  values.forEach((v,i)=>{ const [x,y]=pt(v,i).split(','); s+=`<circle cx="${x}" cy="${y}" r="3.5" fill="${color}"/>`; });
+  axes.forEach((a,i)=>{ const r=R+16,x=cx+r*Math.cos(ang(i)),y=cy+r*Math.sin(ang(i)),c=Math.cos(ang(i));
+    const anchor=Math.abs(c)<0.3?'middle':(c>0?'start':'end');
+    s+=`<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${anchor}" dominant-baseline="central" font-size="11" fill="#6b7280">${a}</text>`; });
+  return s+`</svg>`;
+}
+function renderRadars(idxs, weights, excludeIdxs){
+  const v1=RADAR1.map(([gid])=>groupPct(gid,idxs,weights,excludeIdxs));
+  const v2=RADAR2.map(([gid])=>groupPct(gid,idxs,weights,excludeIdxs));
+  document.getElementById('radar1').innerHTML=radarSVG(RADAR1.map(a=>a[1]),v1,'#2563eb');
+  document.getElementById('radar2').innerHTML=radarSVG(RADAR2.map(a=>a[1]),v2,'#16a34a');
+}
+
+// ===========================================================================
+// Render — cartões interpretados (§8) + drill-down de géneros
+// ===========================================================================
+function renderInterpretation(idxs, weights, excludeIdxs, inputGenera){
+  const el=document.getElementById('interpret-groups'); el.innerHTML='';
+  // Drill-down §8: géneros que mais contribuem, a partir da AMOSTRA INPUT.
+  // Membership género→grupo é intrínseca (genus_groups.json, da BD de traços);
+  // o ranking é pela abundância do input.
+  const total=inputGenera.reduce((s,g)=>s+g.reads,0)||1;
+  const contrib={};   // gid -> [[genus, frac], ...]
+  for(const g of inputGenera){
+    const gids=genusGroups[g.name]; if(!gids) continue;
+    const frac=g.reads/total; if(frac<=0) continue;
+    for(const gid of gids){ (contrib[gid]=contrib[gid]||[]).push([g.name,frac]); }
+  }
+  for(const gid in contrib) contrib[gid].sort((a,b)=>b[1]-a[1]);
+
+  for(const grp of GROUP_DEFS){
+    const p=groupPct(grp.id,idxs,weights,excludeIdxs);
+    if(p===null) continue;
+    const lvl=levelFromPct(p);
+    const list=contrib[grp.id]||[];
+    let drill='';
+    if(list.length){
+      const show=list.slice(0,5);
+      const rows=show.map(([g,f])=>`<tr><td class="gen">${g}</td><td class="g-pct">${fmt(f*100,1)}%</td></tr>`).join('');
+      const remaining=list.length-show.length;
+      const more=remaining>0?`<tr><td colspan="2" class="g-more">(+${remaining} géneros)</td></tr>`:'';
+      drill=`<details class="drill"><summary>Géneros que mais contribuem</summary>
+        <table class="drill-table"><tbody>${rows}${more}</tbody></table></details>`;
+    }
+    const div=document.createElement('div'); div.className='group-item';
+    div.innerHTML=`<div class="group-header">
+        <span class="group-name">${grp.name}</span>
+        <span class="group-tech">${grp.tech}</span>
+        <span class="level-pill ${lvl}">${lvl}</span></div>
+      <p class="group-phrase">${grp.phrases[lvl]}</p>
+      ${grp.note?`<p class="group-note">ℹ ${grp.note}</p>`:''}
+      ${drill}`;
+    el.appendChild(div);
+  }
+}
+
+// ===========================================================================
+// Render — sunburst composição (§9.1) + diversidade (§9.2)
+// ===========================================================================
+const PALETTE=['#2563eb','#16a34a','#d97706','#7c3aed','#0891b2','#dc2626','#65a30d','#db2777','#0d9488','#475569'];
+function lighten(hex,amt){
+  const c=parseInt(hex.slice(1),16); let r=(c>>16)&255,g=(c>>8)&255,b=c&255;
+  r=Math.round(r+(255-r)*amt); g=Math.round(g+(255-g)*amt); b=Math.round(b+(255-b)*amt);
+  return `rgb(${r},${g},${b})`;
+}
+function arcPath(cx,cy,r0,r1,a0,a1){
+  const large=(a1-a0)>Math.PI?1:0;
+  const p=(r,a)=>[cx+r*Math.cos(a),cy+r*Math.sin(a)];
+  const [x0,y0]=p(r1,a0),[x1,y1]=p(r1,a1),[x2,y2]=p(r0,a1),[x3,y3]=p(r0,a0);
+  return `M${x0.toFixed(1)} ${y0.toFixed(1)} A${r1} ${r1} 0 ${large} 1 ${x1.toFixed(1)} ${y1.toFixed(1)} `+
+         `L${x2.toFixed(1)} ${y2.toFixed(1)} A${r0} ${r0} 0 ${large} 0 ${x3.toFixed(1)} ${y3.toFixed(1)} Z`;
+}
+// Sunburst interativo (Plotly) — hierarquia Domínio→Filo→Classe→Ordem→Família→Género.
+// Clique numa fatia faz zoom (re-root); clique no centro recua. % no hover.
+function renderSunburst(parsedGenera){
+  const LEVELS=['D','P','C','O','F'];
+  let total=0; const nodes={}; const phyTotal={};
+  for(const g of parsedGenera){
+    total+=g.reads;
+    const chain=[]; let phyIdx=-1;
+    for(const k of LEVELS){ const v=g.lineage[k]; if(v){ if(k==='P') phyIdx=chain.length; chain.push(v); } }
+    chain.push(g.name);                 // folha = género
+    const phylum=g.lineage.P||'';
+    if(phylum) phyTotal[phylum]=(phyTotal[phylum]||0)+g.reads;
+    const parts=[];
+    for(let i=0;i<chain.length;i++){
+      parts.push(chain[i]);
+      const id=parts.join(' › ');
+      const parent=i===0?'':parts.slice(0,i).join(' › ');
+      let n=nodes[id];
+      if(!n) n=nodes[id]={id,label:chain[i],parent,value:0,phylum,lvl:i,phyIdx};
+      n.value+=g.reads;
+    }
+  }
+  // uma cor de paleta por filo (ordenado por abundância); aprofundar = clarear
+  const phyOrder=Object.entries(phyTotal).sort((a,b)=>b[1]-a[1]).map(e=>e[0]);
+  const phyColor={}; phyOrder.forEach((p,i)=>phyColor[p]=PALETTE[i%PALETTE.length]);
+  const ids=[],labels=[],parents=[],values=[],colors=[];
+  for(const n of Object.values(nodes)){
+    ids.push(n.id); labels.push(n.label); parents.push(n.parent); values.push(n.value);
+    let col;
+    if(!n.phylum||n.phyIdx<0||n.lvl<n.phyIdx) col='#9aa3b2';      // domínio / acima do filo
+    else { const below=n.lvl-n.phyIdx; col= below<=0 ? phyColor[n.phylum] : lighten(phyColor[n.phylum],Math.min(0.6,0.13*below)); }
+    colors.push(col);
+  }
+  const trace={ type:'sunburst', ids, labels, parents, values, branchvalues:'total',
+    maxdepth:3, sort:true, insidetextorientation:'radial',
+    marker:{colors, line:{color:'#fff',width:1}}, leaf:{opacity:0.9},
+    hovertemplate:'<b>%{label}</b><br>%{percentRoot:.1%} do total · %{percentParent:.1%} do nó-pai<br>%{value:,d} reads<extra></extra>' };
+  const layout={ margin:{l:0,r:0,t:0,b:0}, height:480, paper_bgcolor:'rgba(0,0,0,0)',
+    font:{family:'system-ui,Segoe UI,sans-serif'} };
+  Plotly.react('sunburst',[trace],layout,{displayModeBar:false,responsive:true});
+
+  // legenda (top filos) + dica de interação
+  const leg=phyOrder.slice(0,6).map(p=>
+    `<div class="row"><span class="sw" style="background:${phyColor[p]}"></span> ${p} — ${fmt(phyTotal[p]/total*100,1)}%</div>`).join('');
+  document.getElementById('sunburst-legend').innerHTML=leg+
+    `<div class="row" style="color:var(--muted);font-style:italic;margin-top:4px">Clique numa fatia para aprofundar (Domínio→Filo→Classe→Ordem→Família→Género); clique no centro para recuar.</div>`;
+}
+function renderDiversity(div){
+  document.getElementById('diversity-line').innerHTML=
+    `<b>Diversidade:</b> <span class="div-pill">${div.divLabel}</span><br>
+     <span style="font-size:12px;color:var(--muted)">${div.nGenera} géneros · Shannon ${fmt(div.queryShannon,2)} —
+     percentil ${Math.round(div.divPct*100)}º face à coleção de ${COLLECTION_SIZE} amostras.</span>`;
+}
+
+// ===========================================================================
+// Render — tabela de indicadores (§10)
+// ===========================================================================
+function renderTraits(featureObj){
+  const bySlug={};
+  for(const [key,val] of Object.entries(featureObj)){
+    const dot=key.indexOf('.'); const slug=key.slice(0,dot), state=key.slice(dot+1);
+    (bySlug[slug]=bySlug[slug]||{})[state]=val;
+  }
+  const rows=[];
+  for(const [slug,states] of Object.entries(bySlug)){
+    if('mean' in states) continue;             // numéricos vão para §11
+    if(EXCLUDED_TRAITS.has(slug)) continue;     // traços excluídos da app
+    const tf=states.true||0;
+    if(tf>0) rows.push({name:traitLabel(slug), pct:tf*100, sort:tf});
+  }
+  rows.sort((a,b)=>b.sort-a.sort);
+  const maxBar=rows.length?rows[0].pct:1;
+  const tb=document.getElementById('trait-body'); tb.innerHTML='';
+  rows.forEach((r,i)=>{
+    const w=Math.max(1,Math.round(r.pct/maxBar*140));
+    const tr=document.createElement('tr'); tr.dataset.name=r.name.toLowerCase();
+    if(i>=TRAITS_PREVIEW) tr.dataset.extra='1';
+    tr.innerHTML=`<td>${r.name}</td><td><div class="bar-wrap"><span class="bar" style="width:${w}px"></span>${fmt(r.pct,1)}%</div></td>`;
+    tb.appendChild(tr);
+  });
+
+  // §10: por defeito mostra os primeiros 20; botão expande/colapsa o resto.
+  // Durante a pesquisa, todas as linhas que correspondem ficam visíveis (limite ignorado).
+  const wrap=document.getElementById('trait-toggle-wrap');
+  const search=document.getElementById('trait-search');
+  let expanded=false;
+  const extra=rows.length-TRAITS_PREVIEW;
+  function apply(){
+    const q=search.value.trim().toLowerCase();
+    for(const tr of tb.querySelectorAll('tr')){
+      const matches=!q || tr.dataset.name.includes(q);
+      const withinLimit = q ? true : (expanded || tr.dataset.extra!=='1');
+      tr.classList.toggle('hidden', !(matches && withinLimit));
+    }
+    wrap.style.display = q ? 'none' : (extra>0 ? 'block' : 'none');
+  }
+  wrap.innerHTML = extra>0 ? `<button class="btn ghost" id="trait-toggle"></button>` : '';
+  if(extra>0){
+    const btn=document.getElementById('trait-toggle');
+    const label=()=>{ btn.textContent = expanded ? 'Mostrar menos' : `Mostrar todos (${rows.length})`; };
+    label();
+    btn.onclick=()=>{ expanded=!expanded; label(); apply(); };
+  }
+  search.oninput=apply;
+  apply();
+}
+
+// ===========================================================================
+// Render — ótimos ambientais (§11)
+// ===========================================================================
+function renderEnv(featureObj, excludeIdxs){
+  const ph=featureObj['ph_growth.mean'], temp=featureObj['temperature_growth.mean'], sal=featureObj['salinity_growth.mean'];
+  const phB=getBand(ph,PH_BANDS), tempB=getBand(temp,TEMP_BANDS), salB=salinityBand(sal,excludeIdxs);
+  // Salinidade: rótulo relativo (régua) + valor absoluto em % NaCl + percentil.
+  const salDetail = sal!=null
+    ? ` · ~${fmt(sal,1)} % NaCl${salB.pct!=null?` · percentil ${Math.round(salB.pct*100)}º`:''}` : '';
+  const tb=document.getElementById('env-body');
+  tb.innerHTML=`
+    <tr><td style="width:170px">pH preferencial</td><td><span class="band ${phB.cls}">${phB.label}</span>${ph!=null?` · ~${fmt(ph,1)}`:''}</td></tr>
+    <tr><td>Temperatura</td><td><span class="band ${tempB.cls}">${tempB.label}</span>${temp!=null?` · ~${fmt(temp,0)} °C`:''}</td></tr>
+    <tr><td>Salinidade</td><td><span class="band ${salB.cls}">${salB.label}</span>${salDetail}</td></tr>`;
+}
+
+// ===========================================================================
+// Render — PCoA (§12) + vizinhos
+// ===========================================================================
+function pcVarLabel(i){ const v=pcoaData.pct_var?pcoaData.pct_var[i]:null; return v==null?'—':fmt(v,1)+'%'; }
+function renderPCoA(neighbors,newPt){
+  const ids=new Set(neighbors.map(n=>n.id));
+  const ref=pcoaData.samples.map((sid,i)=>({x:pcoaData.pc1[i],y:pcoaData.pc2[i],sid})).filter(p=>!ids.has(p.sid));
+  const nb=neighbors.map(n=>{ const i=pcoaData.samples.indexOf(n.id); return {x:pcoaData.pc1[i],y:pcoaData.pc2[i],sid:n.id}; });
+  const datasets=[
+    {label:`Coleção (n=${pcoaData.samples.length})`,data:ref.map(p=>({x:p.x,y:p.y,label:p.sid})),pointRadius:4,pointHoverRadius:6,backgroundColor:'#9ca3af',borderColor:'#6b7280',borderWidth:1},
+    {label:'Amostras semelhantes',data:nb.map(p=>({x:p.x,y:p.y,label:p.sid})),pointRadius:7,pointHoverRadius:9,backgroundColor:'#1d4ed8',borderColor:'#1e3a8a',borderWidth:1.5},
+    {label:'Nova amostra',data:[{x:newPt.pc1,y:newPt.pc2}],pointRadius:10,pointHoverRadius:12,pointStyle:'crossRot',backgroundColor:'#dc2626',borderColor:'#dc2626',borderWidth:2.5},
+  ];
+  if(pcoaChart) pcoaChart.destroy();
+  pcoaChart=new Chart(document.getElementById('pcoa-chart'),{type:'scatter',data:{datasets},options:{
+    responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{position:'top',labels:{boxWidth:10,font:{size:11}}},
+      tooltip:{callbacks:{label:ctx=>{const r=ctx.raw;const l=r.label?`referência ${r.label}`:ctx.dataset.label;return `${l} (${r.x.toFixed(3)}, ${r.y.toFixed(3)})`;}}}},
+    scales:{x:{title:{display:true,text:`PC1 (${pcVarLabel(0)})`,font:{size:11}},grid:{color:'#f3f4f6'}},
+      y:{title:{display:true,text:`PC2 (${pcVarLabel(1)})`,font:{size:11}},grid:{color:'#f3f4f6'}}}}});
+  document.getElementById('pcoa-note').textContent=`PC1 ${pcVarLabel(0)} · PC2 ${pcVarLabel(1)} · posição da nova amostra estimada a partir das distâncias a toda a coleção`;
+}
+function renderNeighbors(neighbors, matchN){
+  const tb=document.getElementById('neighbors-body'); tb.innerHTML='';
+  neighbors.forEach((n,i)=>{ const tr=document.createElement('tr'); if(i<matchN) tr.classList.add('highlight');
+    const mark=i<matchN?' ✓':'';
+    tr.innerHTML=`<td>${i+1}</td><td>${n.id}${mark}</td><td>${fmt(n.dist,4)}</td>`; tb.appendChild(tr); });
+}
+
+// ===========================================================================
+// Fluxo principal
+// ===========================================================================
+function fmt(v,d){ return (v==null||isNaN(v))?'—':v.toFixed(d).replace('.',','); }
+function setStatus(msg,cls){ const el=document.getElementById('status'); el.textContent=msg; el.className=cls; }
+
+// Metadados agronómicos (opcionais) — id do input ↔ rótulo
+const META_FIELDS=[
+  ['nome','Nome da amostra / parcela'],['regiao','Região / DOC'],['cultura','Cultura'],
+  ['casta','Casta(s)'],['data','Data de colheita'],['solo','Tipo de solo'],
+  ['modo','Modo de produção'],['coberto','Coberto vegetal'],['rega','Rega'],
+  ['fert','Fertilização / bioestimulantes recentes'],['obs','Observações'],
+];
+let sampleMetadata={};
+function readMetadata(){
+  const m={};
+  for(const [k] of META_FIELDS){ const v=(document.getElementById('m-'+k).value||'').trim(); if(v) m[k]=v; }
+  return m;
+}
+// Valores ilustrativos para o botão "Preencher com exemplo"
+const META_EXAMPLE={
+  nome:'Talhão Norte', regiao:'Douro', cultura:'Vinha', casta:'Touriga Nacional',
+  data:'2026-03-15', solo:'franco-argiloso', modo:'Produção integrada',
+  coberto:'Parcial', rega:'Gota-a-gota', fert:'composto orgânico, há 2 meses',
+  obs:'Parcela em encosta, exposição sul.',
+};
+function fillExampleMetadata(){
+  for(const [k] of META_FIELDS){ document.getElementById('m-'+k).value = META_EXAMPLE[k]||''; }
+  document.getElementById('meta-details').open=true;
+}
+function clearMetadata(){
+  for(const [k] of META_FIELDS){ document.getElementById('m-'+k).value=''; }
+}
+function renderMetadata(meta){
+  const card=document.getElementById('meta-card'), dl=document.getElementById('meta-readout');
+  const entries=META_FIELDS.filter(([k])=>meta[k]);
+  if(!entries.length){ card.style.display='none'; dl.innerHTML=''; return; }
+  dl.innerHTML=entries.map(([k,label])=>{
+    let val=meta[k];
+    if(k==='data'){ const d=new Date(val); if(!isNaN(d)) val=d.toLocaleDateString('pt-PT'); }
+    const wide=(k==='obs')?' class="mi-wide"':'';
+    return `<div${wide}><dt>${label}</dt><dd>${esc(val)}</dd></div>`;
+  }).join('');
+  card.style.display='';
+}
+function esc(s){ return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+async function analyzeFromText(text, opts){
+  const isExample = !!(opts&&opts.isExample);
+  sampleMetadata = readMetadata();
+  renderMetadata(sampleMetadata);
+  document.getElementById('meta-details').open = false;   // recolher o formulário após análise
+  const sampleLabel = sampleMetadata.nome ? sampleMetadata.nome
+                    : (opts&&opts.label ? opts.label : 'amostra carregada');
+  const kDisplay=5;   // nº de vizinhos mostrados na secção "Como chegámos a este resultado"
+  const matchN=Math.max(1,Math.min(3,parseInt(document.getElementById('neighbor-count').value)||1));  // vizinhos combinados no perfil
+  setStatus('A processar relatório Bracken…','info');
+
+  const {genera}=parseBrackenReport(text);
+  const queryVec=buildQueryVector(genera, compData.genera);
+  const matched=queryVec.filter(v=>v>0).length;
+  setStatus(`${genera.length} géneros detetados, ${matched} correspondidos na referência. A calcular distâncias…`,'info');
+
+  const dists=allDists(queryVec);
+  const distById=Object.fromEntries(dists.map(d=>[d.id,d.dist]));
+  const neighbors=[...dists].sort((a,b)=>a.dist-b.dist).slice(0,kDisplay);
+  const match=neighbors.slice(0,matchN);             // vizinhos usados para importar o perfil
+  const weights=neighborWeights(match);              // pesos = (1 − Bray-Curtis) normalizados
+  const newPt=projectGower(distById);                // posição PCoA = projeção de Gower (todas as distâncias)
+  const top=match[0];
+  const matchIndices=match.map(n=>groupScores.samples.indexOf(n.id));
+  // §15: amostras consultadas excluídas da régua; exceção: a amostra de exemplo
+  const excludeIdxs        = isExample ? [] : matchIndices;
+  const excludeShannonIdxs = isExample ? [] : match.map(n=>compData.samples.indexOf(n.id));  // collShannon segue a ordem de compData
+
+  setStatus(matchN===1?`A importar perfil de traços da amostra ${top.id}…`
+                      :`A combinar perfis de ${matchN} amostras…`,'info');
+  const featureObjs = await Promise.all(match.map(n=>fetch(`data/traits/${n.id}.json`).then(r=>r.json())));
+  const featureObj = matchN===1 ? featureObjs[0] : combineFeatureObjs(featureObjs, weights);
+
+  const queryShannon=shannonFromGenera(genera);
+  const ctx={parsedGenera:genera, queryShannon, featureObj, excludeShannonIdxs, excludeIdxs};
+  const div=renderKPIs(ctx);
+  renderChips(matchIndices, weights, excludeIdxs);
+  renderRadars(matchIndices, weights, excludeIdxs);
+  renderInterpretation(matchIndices, weights, excludeIdxs, genera);
+  renderSunburst(genera);
+  renderDiversity(div);
+  renderTraits(featureObj);
+  renderEnv(featureObj, excludeIdxs);
+  renderPCoA(neighbors,newPt);
+  renderNeighbors(neighbors, matchN);
+
+  const matchDesc = matchN===1
+    ? `amostra de referência: ${top.id} (Bray-Curtis ${fmt(top.dist,4)})`
+    : `${matchN} amostras de referência combinadas: ${match.map(n=>n.id).join(', ')}`;
+
+  // Objeto de relatório — fonte única para capa, resumo executivo e export JSON
+  lastReport = {
+    app:'AgroBiome Digital', schema_version:'1.0',
+    generated_at:new Date().toISOString(),
+    sample:{ label:sampleLabel, is_example:isExample, metadata:sampleMetadata },
+    methodology:{ marker:'16S rRNA', taxonomic_level:'género',
+      distance:'Bray-Curtis', ordination:'PCoA (projeção fora-da-amostra de Gower)',
+      functional_annotation:'inferida por proximidade (metaTraits, nível de género)' },
+    collection_size:COLLECTION_SIZE,
+    detection:{ genera_detected:genera.length, genera_matched_reference:matched },
+    match:{ combined:matchN, neighbors:match.map(n=>({id:n.id, bray_curtis:n.dist})),
+      neighbors_shown:neighbors.map(n=>({id:n.id, bray_curtis:n.dist})) },
+    diversity:{ level:div.divLabel, shannon:div.queryShannon, percentile:div.divPct },
+    environmental_optima:div.env,
+    functional_indicators:{ above_5pct:div.n5,
+      traits:Object.keys(traitNamesPt).filter(s=>!EXCLUDED_TRAITS.has(s) && featureObj[s+'.true']!==undefined)
+        .map(s=>({slug:s, name_pt:traitNamesPt[s], fraction:featureObj[s+'.true']}))
+        .sort((a,b)=>b.fraction-a.fraction) },
+    disclaimer:'Leitura comparativa de potencial microbiano inferido. Não constitui medição direta de atividade biológica do solo nem substitui análises laboratoriais.'
+  };
+
+  renderCover(lastReport, matchDesc);
+  renderExecSummary(lastReport);
+  document.getElementById('results-section').style.display='flex';
+  document.getElementById('export-btn').style.display='inline-block';
+  document.getElementById('export-json-btn').style.display='inline-block';
+  document.getElementById('print-head-meta').innerHTML=
+    `${esc(sampleLabel)} · ${new Date().toLocaleDateString('pt-PT')}`;
+  setStatus(`Concluído. ${matchN===1?`Amostra de referência: ${top.id} (Bray-Curtis = ${fmt(top.dist,4)})`:`Perfil combinado de ${matchN} amostras: ${match.map(n=>n.id).join(', ')}`}. ${matched} géneros de referência correspondidos.`,'ok');
+}
+
+// Capa do PDF — preenche a lista de metadados-chave
+function renderCover(r, matchDesc){
+  const d=new Date(r.generated_at);
+  const rows=[
+    ['Amostra', r.sample.label],
+    r.sample.metadata.regiao ? ['Região / DOC', r.sample.metadata.regiao] : null,
+    r.sample.metadata.casta ? ['Casta(s)', r.sample.metadata.casta] : null,
+    ['Géneros detetados', String(r.detection.genera_detected)],
+    ['Correspondência', matchDesc],
+    ['Coleção de referência', `${r.collection_size} amostras de solo de vinha`],
+    ['Data do relatório', d.toLocaleDateString('pt-PT')],
+  ].filter(Boolean);
+  document.getElementById('cover-meta').innerHTML=
+    rows.map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join('');
+}
+
+// Resumo executivo do PDF
+function renderExecSummary(r){
+  const pct=Math.round(r.diversity.percentile*100);
+  const env=r.environmental_optima;
+  const lead = r.sample.metadata.nome
+    ? `Perfil funcional inferido para a parcela <b>${esc(r.sample.metadata.nome)}</b>.`
+    : `Perfil funcional inferido para a amostra analisada.`;
+  document.getElementById('exec-summary').innerHTML=`
+    <p class="exec-lead">${lead}</p>
+    <p>Foram detetados <b>${r.detection.genera_detected} géneros</b>
+       (${r.detection.genera_matched_reference} correspondidos na coleção de referência de
+       ${r.collection_size} amostras de solo de vinha). A diversidade da comunidade é
+       <b>${r.diversity.level.toLowerCase()}</b> (Shannon ${fmt(r.diversity.shannon,2)}, percentil ${pct}º da coleção).</p>
+    <p>O perfil funcional foi inferido por proximidade composicional (Bray-Curtis) a
+       ${r.match.combined===1?'1 amostra':`${r.match.combined} amostras`} de referência.
+       Foram identificados <b>${r.functional_indicators.above_5pct} indicadores funcionais</b>
+       presentes em mais de 5% da comunidade. Ótimos ambientais inferidos:
+       pH <b>${env.ph.label.toLowerCase()}</b>, temperatura <b>${env.temp.label.toLowerCase()}</b>,
+       salinidade <b>${env.sal.label.toLowerCase()}</b>.</p>
+    <p style="color:#5f6775;font-size:11.5px">${esc(r.disclaimer)}</p>`;
+}
+
+// Export do relatório em JSON estruturado (client-side, sem backend)
+function exportReportJSON(){
+  if(!lastReport){ return; }
+  const safe=(lastReport.sample.metadata.nome||lastReport.sample.label||'amostra')
+    .toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'');
+  const date=new Date(lastReport.generated_at).toISOString().slice(0,10);
+  const blob=new Blob([JSON.stringify(lastReport,null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url; a.download=`agrobiome_${safe||'amostra'}_${date}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url);
+}
+
+document.getElementById('file-input').addEventListener('change',()=>{
+  document.getElementById('analyze-btn').disabled = !(document.getElementById('file-input').files[0] && compData);
+});
+document.getElementById('analyze-btn').addEventListener('click',async()=>{
+  const file=document.getElementById('file-input').files[0]; if(!file) return;
+  document.getElementById('analyze-btn').disabled=true;
+  try { await analyzeFromText(await file.text(), {label:file.name}); }
+  catch(e){ setStatus('Erro: '+e.message,'error'); }
+  finally { document.getElementById('analyze-btn').disabled=false; }
+});
+document.getElementById('example-btn').addEventListener('click',async()=>{
+  const btn=document.getElementById('example-btn'); btn.disabled=true;
+  try {
+    const text=await fetch('data/example_bracken.txt?t='+Date.now()).then(r=>{ if(!r.ok) throw new Error('exemplo não encontrado'); return r.text(); });
+    await analyzeFromText(text, {isExample:true, label:'Amostra de exemplo'});
+  } catch(e){ setStatus('Erro: '+e.message,'error'); }
+  finally { btn.disabled=false; }
+});
+
+loadStaticData();
+</script>
+</body>
+</html>
