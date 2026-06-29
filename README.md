@@ -32,7 +32,6 @@ inferido", não função medida).
 │  ├─ classificacao_tracos.csv     (delimitador ';')
 │  ├─ tracos_por_grupo.csv         (delimitador ',')
 │  └─ memoria_descritiva_plataforma.pdf    (evidência; gerada com pandoc)
-└─ archive/              Versões antigas e artefactos de teste (não publicado)
 ```
 
 ## Pipeline
@@ -146,3 +145,24 @@ Para regenerar a plataforma a partir dos dados raw são necessários:
 - Python 3.10+ e as dependências de `requirements.txt`;
 - correr `./pipeline/regenerate.sh` (cadeia completa) — ou os passos manuais
   acima em "Correr".
+
+## Citações / material usado
+
+Os dados FASTQ utilizados no piloto foram obtidos a partir de repositórios públicos do NCBI/SRA, de acordo com as accessions registadas em `data/sample_registry.tsv`.
+
+Ferramentas e recursos usados/citados:
+
+* NCBI/SRA — origem dos dados FASTQ;
+* Kraken2 — classificação taxonómica;
+* Bracken — estimativa de abundâncias taxonómicas;
+* metaTraits — anotação de traços fenotípicos microbianos;
+* NCBI Taxonomy — referência taxonómica usada para nomes e relações taxonómicas.
+
+Referências principais:
+
+* Katz et al. (2022). *The Sequence Read Archive: a decade more of explosive growth*. Nucleic Acids Research. DOI: 10.1093/nar/gkab1053
+* Wood, Lu & Langmead (2019). *Improved metagenomic analysis with Kraken 2*. Genome Biology. DOI: 10.1186/s13059-019-1891-0
+* Lu et al. (2017). *Bracken: estimating species abundance in metagenomics data*. PeerJ Computer Science. DOI: 10.7717/peerj-cs.104
+* Podlesny et al. (2026). *metaTraits: a large-scale integration of microbial phenotypic trait information*. Nucleic Acids Research. DOI: 10.1093/nar/gkaf1241
+* Federhen (2012). *The NCBI Taxonomy database*. Nucleic Acids Research. DOI: 10.1093/nar/gkr1178
+
